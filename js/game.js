@@ -67,6 +67,7 @@ MapProgress.load();
 // the party's Space press, sublevel exits, stage-clear cards and Escape all
 // route back to that map first. subReturn (an in-level door) always wins.
 game.openMap = function (w) {
+  Speech.cancel(); // a scene change never carries a half-spoken word along
   game.map = new WorldMap(w, MapProgress.takeReveal(w));
   game.mapReturn = 0;
   game.state = 'map';
@@ -86,6 +87,7 @@ game.returnToMap = function () {
   return true;
 };
 game.goTitle = function () {
+  Speech.cancel(); // a scene change never carries a half-spoken word along
   game.state = 'title';
   game.mapReturn = 0; game.map = null;
   game.titleT = 0;
@@ -208,6 +210,7 @@ game.worldWin = function (w) {
   game.wonWorld = w;
 };
 game.startLevel = function (n) {
+  Speech.cancel(); // a scene change never carries a half-spoken word along
   game.subReturn = null; game.flightStars = 0;
   const lv = buildLevel(n);
   game.level = lv;
@@ -234,6 +237,7 @@ game.startLevel = function (n) {
 // host's mission progress survives and no sublevel physics/camera state can
 // leak back out (the sub gets its own Player instance).
 game.enterSub = function (id) {
+  Speech.cancel(); // a scene change never carries a half-spoken word along
   game.subReturn = {
     level: game.level, player: game.player,
     spiders: game.spiders, pickups: game.pickups,
@@ -261,6 +265,7 @@ game.enterSub = function (id) {
   AudioSys.setMusic(lv.music);
 };
 game.exitSub = function () {
+  Speech.cancel(); // a scene change never carries a half-spoken word along
   // rooms with no win state (Planet Blocks) earn their map star just by
   // being visited and left — before EITHER return path below, since both
   // the in-maze return (subReturn) and the map return share this exit.
@@ -985,6 +990,7 @@ function update(dt) {
     if (game.state !== 'map' && game.mapReturn) game.returnToMap(); else game.goTitle();
   }
   AudioSys.update();
+  Speech.update(dt);
   // hold-to-return-to-map touch button: 1s hold inside a map-launched level
   if (TouchUI.mapHold && game.mapReturn && game.state !== 'map' && game.state !== 'title' && !game.cut && !game.endPhase) {
     TouchUI.mapHold.t += dt;

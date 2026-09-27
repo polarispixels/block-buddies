@@ -40,6 +40,7 @@ release spec. Maintenance rules:
 | 21 | Blaster Run (fast shooting: move, jump, shoot targets at heights) | Arcade Mode #2 | 🎯 next arcade release |
 | 22 | Planet Blocks: biggest / smallest / most / fewest moons | Puzzle Blocks mode | ✅ shipped v1.30.0 — `PlanetBlocksMachine` (mode #5, the first COMPARISON mode), the planets themselves are the answer blocks via new opt-in `blockSize`/`drawBlock` engine hooks; press-gated planet hatch on the Space Maze's start-pocket floor (see CHANGELOG 1.30.0) |
 | 23 | World Map layer | Flow/framework | ✅ shipped v1.31.0 — a reusable, data-driven star-chart screen (`js/worldmap.js`, `game.state === 'map'`) between the title and a world's destinations, Space World first: `WORLD_MAPS[w]`/`MAP_THEMES[theme]` data + art, `MapProgress` on the additive `ffbg_map` key (unlocked/discovered/completed/last-played, inferred once from legacy saves), the `WorldMap` controller (rocket cursor, launch, reveal-with-confetti), touch hold-to-return button; other biomes need only their own `WORLD_MAPS`/`MAP_THEMES` entry to get a map (see CHANGELOG 1.31.0) |
+| 24 | Sound Blocks: Short Vowels + Speech | Puzzle Blocks mode + service | ✅ shipped v1.32.0 — `SoundBlocksMachine` (mode #6, middle-vowel "C_T", the first talking room, off Block Meadow 0-2) on the engine's one new opt-in hook `mode.speak` (a bumpable speaker block + auto speech on start/miss/solve); the game-level `Speech` service (`js/speech.js`: browser TTS, whole words only, mute/duck/cancel/fallback, a `sources` seam for future clips); the phonics `WORD_BANK` (`js/phonics.js`, 20 CVC words with derived pattern/vowel/onset/coda/family); Letter + Ending Blocks now talk too. Spec: `docs/superpowers/specs/2026-09-27-sound-blocks-short-vowels.md` |
 
 Shipped precursors for context: Secrets Pack II (v1.10.0), Jungle Treehouse
 Trail (v1.11.0), Pit Stop Beat Bash (v1.12.0), Zombie Town After Dark
@@ -375,7 +376,8 @@ mode's answer solids can be object-shaped (sized/drawn per round) instead of
 a generic tile — the four earlier modes are untouched by it.
 
 **Mode backlog** (families; see spec for full detail):
-- **A. Letters/phonics**: A1 beginning ✅ · A2 ending ✅ (v1.22.0) · A3 middle (vowels) ·
+- **A. Letters/phonics**: A1 beginning ✅ · A2 ending ✅ (v1.22.0) · A3 middle (vowels) ✅
+  (v1.32.0, as SOUND BLOCKS: Short Vowels — the first talking mode) ·
   A4 beginning sound (image-only) · A5 whole-word match · A6 rhyming ·
   A7 word families · A8 build-the-entire-word (multi-step, future)
 - **B. Vocabulary/classification**: categories (animal/food/vehicle...) ·
@@ -409,6 +411,22 @@ MELT?") · Zombie Town = playful rhymes, night/day, memory.
    first Quantity Blocks mode (shared numeric helpers for the C family).
 3. **Pattern Blocks** — reasoning with zero reading required; visual choices.
    ✅ shipped v1.21.0 (debuted inside the Desert Sand Slide).
+
+**Sound Blocks → a reading system** (v1.32.0 onward; spec
+`docs/superpowers/specs/2026-09-27-sound-blocks-short-vowels.md`). Short
+Vowels shipped with the two pieces every later reading mode reuses: the
+game-level `Speech` service (`js/speech.js`; whole words via browser TTS —
+never isolated phonemes, which will need curated clips through
+`Speech.sources`) and the phonics `WORD_BANK` (`js/phonics.js`; modes query
+words by pattern/vowel/onset/coda/family instead of keeping lists). Any mode
+that supplies `mode.speak` gets the speaker block for free. The planned
+order after short vowels: beginning sounds → word families → rhyming →
+blending → digraphs → consonant blends → build the entire word (needs the
+deferred multi-step engine) → sight words where appropriate → very short
+decodable sentences. Principle exception, agreed with Ryan: an educational
+room may require the skill it teaches (reading or listening), but stays
+optional, playful, forgiving and self-explanatory — navigating the game
+itself never requires reading.
 
 **Never build** (protect "the child wants to play"): lessons, dashboards,
 grades, parent reporting, timers, skill trees, XP, adaptive-learning engines,

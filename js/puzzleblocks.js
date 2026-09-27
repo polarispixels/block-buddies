@@ -2511,6 +2511,50 @@ const LB_ICONS = {
   }
 };
 
+// The SPEAKER block: a sunny tile with a big-eyed loudspeaker. While a word
+// plays (talkT > 0) it hops, grins and throws sound-wave arcs, so a bonk
+// always visibly "does something" even on a device with no voice.
+function pbDrawSpeaker(ctx, x, y, size, talkT, t) {
+  const k = talkT > 0 ? talkT / 0.9 : 0;
+  const hop = k > 0 ? -Math.sin((1 - k) * Math.PI * 3) * 6 * k : 0;
+  const h = size / 2;
+  ctx.save();
+  ctx.translate(x, y + hop);
+  const g = ctx.createLinearGradient(0, -h, 0, h);
+  g.addColorStop(0, '#ffe98a'); g.addColorStop(1, '#ffb938');
+  ctx.fillStyle = g;
+  rr(ctx, -h, -h, size, size, size * 0.18); ctx.fill();
+  ctx.strokeStyle = 'rgba(120,70,10,0.55)'; ctx.lineWidth = 3;
+  rr(ctx, -h, -h, size, size, size * 0.18); ctx.stroke();
+  // the loudspeaker: box + flared cone
+  const u = size / 84;
+  ctx.fillStyle = '#6a4bd8';
+  rr(ctx, -30 * u, -12 * u, 16 * u, 24 * u, 4 * u); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-16 * u, -12 * u); ctx.lineTo(6 * u, -28 * u); ctx.lineTo(6 * u, 28 * u); ctx.lineTo(-16 * u, 12 * u);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#3d2a8f'; ctx.lineWidth = 2.5 * u; ctx.stroke();
+  // two little eyes on the cone (everything has a face)
+  ctx.fillStyle = '#fff';
+  lbCircle(ctx, -8 * u, -6 * u, 4.2 * u); lbCircle(ctx, 1 * u, -6 * u, 4.2 * u);
+  ctx.fillStyle = '#1d1640';
+  lbCircle(ctx, -7 * u, -5.5 * u, 2.2 * u); lbCircle(ctx, 2 * u, -5.5 * u, 2.2 * u);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * u; ctx.lineCap = 'round';
+  ctx.beginPath();
+  if (k > 0) ctx.ellipse(-3 * u, 7 * u, 4 * u, 4.5 * u * (0.6 + 0.4 * Math.abs(Math.sin(t * 18))), 0, 0, TAU);
+  else ctx.arc(-3 * u, 4 * u, 5 * u, 0.2 * Math.PI, 0.8 * Math.PI);
+  ctx.stroke();
+  // sound waves: faint at rest, bright and rippling while talking
+  ctx.lineWidth = 4 * u;
+  for (let i = 0; i < 3; i++) {
+    const ph = k > 0 ? (t * 3 + i * 0.33) % 1 : 0;
+    ctx.strokeStyle = k > 0 ? `rgba(106,75,216,${0.95 - ph * 0.6})` : 'rgba(106,75,216,0.35)';
+    const r = (13 + i * 8 + ph * 5) * u;
+    ctx.beginPath(); ctx.arc(8 * u, 0, r, -0.9, 0.9); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 // ---- the engine ----
 // mode contract (only `entries`, `round`, and `drawPrompt` are required):
 //   entries: [...]                       content pool, shuffled by the engine
@@ -2536,6 +2580,13 @@ const LB_ICONS = {
 //                                        draw the whole answer object (no tile);
 //                                        info = {wobble, dim, idx}. Default:
 //                                        blue tile + drawChoice inside
+//   speak(entry)? -> text                 literacy modes (v1.32.0): the word
+//                                        to SAY. Adds a 4th bumpable SPEAKER
+//                                        block (left of the answers) that
+//                                        replays it, says it automatically
+//                                        when each puzzle starts, again after
+//                                        a miss, and once more when solved.
+//                                        Whole words only — see js/speech.js
 // Values are compared with === so modes should use primitives (letters,
 // numbers, color names) as choice values.
 class PuzzleBlocksMachine {
@@ -2549,6 +2600,17 @@ class PuzzleBlocksMachine {
       x: sl.x - this.bw / 2, y: this.g - 190 - this.bh, w: this.bw, h: this.bh,
       puzzleBlock: true, idx: sl.idx, skipDraw: true
     }));
+    // the SPEAKER block: same size + underside as an answer, so the same
+    // ground jump bonks it; idx 3 keeps it out of every answer-slot loop
+    this.speaker = null;
+    if (mode.speak) {
+      this.speaker = { x: this.cx - 470 - this.bw / 2, y: this.g - 190 - this.bh, w: this.bw, h: this.bh,
+        puzzleBlock: true, speaker: true, idx: 3, skipDraw: true };
+      this.solids.push(this.speaker);
+    }
+    this.sayT = 0;      // countdown to the automatic "say the word"
+    this.talkT = 0;     // speaker-block pulse (sound waves + hop)
+    this.spokeN = 0;    // lines asked of Speech (harness-visible)
     this.pool = shuffleLB(mode.entries.map((_, i) => i));
     this.poolPos = 0;
     this.lastIdx = -1;
@@ -2588,6 +2650,18 @@ class PuzzleBlocksMachine {
     this.state = 'idle';
     this.flyT = 0; this.holdT = 0; this.flyFrom = -1;
     this.wobble = [0, 0, 0];
+    // a beat after the new picture appears, say its word (the first puzzle
+    // waits out the room's intro card — machines don't update during it)
+    if (this.mode.speak) this.sayT = 0.5;
+  }
+  // say the current word out loud (the speaker block pulses even when the
+  // device has no voice, so the bonk still feels alive)
+  say() {
+    if (!this.mode.speak || !this.current) return;
+    this.sayT = 0;
+    this.talkT = 0.9;
+    this.spokeN++;
+    Speech.say(this.mode.speak(this.current));
   }
   // size every answer solid for its current value (blockSize hook) — the
   // underside stays at G-190 so a ground jump always bonks it
@@ -2601,6 +2675,13 @@ class PuzzleBlocksMachine {
     }
   }
   onAnswer(solid) {
+    if (solid.speaker) { // replay the word — any time, as often as wanted
+      if (this.cool[3] > 0) return;
+      this.cool[3] = 0.3;
+      AudioSys.sfx('boing');
+      this.say();
+      return;
+    }
     const i = solid.idx;
     if (this.cool[i] > 0 || this.state !== 'idle') return;
     this.cool[i] = 0.3;
@@ -2615,12 +2696,19 @@ class PuzzleBlocksMachine {
     } else {
       this.wobble[i] = 0.4;
       AudioSys.sfx('plop');
+      if (this.mode.speak) this.sayT = 0.35; // hear the word again — a hint, never a penalty
     }
   }
   update(dt) {
     for (let i = 0; i < 3; i++) {
       if (this.cool[i] > 0) this.cool[i] = Math.max(0, this.cool[i] - dt);
       if (this.wobble[i] > 0) this.wobble[i] = Math.max(0, this.wobble[i] - dt);
+    }
+    if (this.cool[3] > 0) this.cool[3] = Math.max(0, this.cool[3] - dt);
+    if (this.talkT > 0) this.talkT = Math.max(0, this.talkT - dt);
+    if (this.sayT > 0) {
+      this.sayT -= dt;
+      if (this.sayT <= 0) this.say();
     }
     if (this.state === 'fly') {
       this.flyT += dt;
@@ -2630,6 +2718,7 @@ class PuzzleBlocksMachine {
         this.holdT = 0;
         AudioSys.sfx('powerup');
         this.onCorrect();
+        if (this.mode.speak) this.sayT = 0.1; // the finished word, said once more
       }
     } else if (this.state === 'hold') {
       this.holdT += dt;
@@ -2649,6 +2738,7 @@ class PuzzleBlocksMachine {
   }
   draw(ctx) {
     this.mode.drawPrompt(ctx, this.current, this.state);
+    if (this.speaker) pbDrawSpeaker(ctx, this.speaker.x + this.bw / 2, this.speaker.y + this.bh / 2, this.bw, this.talkT, game.t || 0);
     for (let i = 0; i < 3; i++) {
       const sl = this.slots[i], s = this.solids[i];
       const wob = this.wobble[i] > 0 ? Math.sin(this.wobble[i] * 40) * 6 : 0;
@@ -2702,7 +2792,8 @@ class LetterBlocksMachine extends PuzzleBlocksMachine {
         outlineText(ctx, filled ? w.word.toUpperCase() : w.prompt, 640, 285, 64, filled ? '#7be07b' : '#fff');
       },
       // the flying letter lands exactly on the prompt's blank
-      flyTarget: w => ({ x: 640 - (w.prompt.length * 40) / 2 + 20, y: 285 })
+      flyTarget: w => ({ x: 640 - (w.prompt.length * 40) / 2 + 20, y: 285 }),
+      speak: w => w.word // v1.32.0: hear the word (speaker block + auto)
     });
   }
 }
@@ -2764,7 +2855,190 @@ class EndingLetterBlocksMachine extends PuzzleBlocksMachine {
         outlineText(ctx, filled ? w.word.toUpperCase() : w.prompt, 640, 285, 64, filled ? '#7be07b' : '#fff');
       },
       // the flying letter lands exactly on the prompt's trailing blank
-      flyTarget: w => ({ x: 640 + (w.prompt.length * 40) / 2 - 20, y: 285 })
+      flyTarget: w => ({ x: 640 + (w.prompt.length * 40) / 2 - 20, y: 285 }),
+      speak: w => w.word
+    });
+  }
+}
+
+// ---- batch 7 (v1.32.0): the Short Vowels pictures ----
+// Six new words for Sound Blocks, reviewed on a contact sheet at s=190 like
+// every icon before them. six/ten are big numerals with matching dot counts
+// (a numeral is the one picture every 5-year-old names by its word).
+function lbNumCard(ctx, cx, cy, s, n, cols, color, dark) {
+  ctx.save();
+  ctx.fillStyle = color; ctx.strokeStyle = dark; ctx.lineWidth = s * 0.03;
+  rr(ctx, cx - s * 0.42, cy - s * 0.5, s * 0.84, s * 0.98, s * 0.14); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = dark; ctx.lineWidth = s * 0.05; ctx.lineJoin = 'round';
+  ctx.font = `900 ${Math.round(s * 0.56)}px "Arial Black", Arial, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.strokeText(String(n), cx, cy - s * 0.14); ctx.fillText(String(n), cx, cy - s * 0.14);
+  const rows = Math.ceil(n / cols), gap = s * 0.13;
+  ctx.fillStyle = dark;
+  for (let i = 0; i < n; i++) {
+    const r = Math.floor(i / cols), c = i % cols;
+    lbCircle(ctx, cx + (c - (cols - 1) / 2) * gap, cy + s * 0.25 + (r - (rows - 1) / 2) * gap, s * 0.042);
+  }
+  ctx.restore();
+}
+Object.assign(LB_ICONS, {
+  six(ctx, cx, cy, s) { lbNumCard(ctx, cx, cy, s, 6, 3, '#7fd36b', '#2f7a2a'); },
+  ten(ctx, cx, cy, s) { lbNumCard(ctx, cx, cy, s, 10, 5, '#ff9a5a', '#a8481a'); },
+
+  wig(ctx, cx, cy, s) {
+    ctx.save();
+    // a big silly curly wig POPPING OFF a bald wig-stand head — the lift (and
+    // the pop lines) is what makes it read "wig", not "pink hair"
+    // stand post + base
+    lbFill(ctx, '#8a6a4a');
+    rr(ctx, cx - s * 0.05, cy + s * 0.38, s * 0.1, s * 0.07, s * 0.02); ctx.fill();
+    rr(ctx, cx - s * 0.17, cy + s * 0.43, s * 0.34, s * 0.05, s * 0.025); ctx.fill();
+    // bald head
+    lbFill(ctx, '#ffe2c8');
+    lbEllipse(ctx, cx, cy + s * 0.2, s * 0.22, s * 0.22);
+    ctx.strokeStyle = '#c9967a'; ctx.lineWidth = s * 0.02; ctx.stroke();
+    drawFace(ctx, cx, cy + s * 0.23, s * 0.52, 'surprised', 0, 11);
+    // pop lines between head and wig
+    ctx.strokeStyle = '#7a4a8a'; ctx.lineWidth = s * 0.025; ctx.lineCap = 'round';
+    for (const [x0, y0, x1, y1] of [[-0.26, -0.06, -0.36, 0.0], [0.26, -0.06, 0.36, 0.0], [-0.1, -0.07, -0.11, 0.0], [0.1, -0.07, 0.11, 0.0]]) {
+      ctx.beginPath(); ctx.moveTo(cx + s * x0, cy + s * y0); ctx.lineTo(cx + s * x1, cy + s * y1); ctx.stroke();
+    }
+    // the wig: a cap of curls with side ringlets, floating above
+    const curls = [[-0.34, -0.38, 0.15], [-0.18, -0.52, 0.17], [0, -0.56, 0.18], [0.18, -0.52, 0.17], [0.34, -0.38, 0.15],
+                   [-0.44, -0.24, 0.13], [0.44, -0.24, 0.13], [-0.2, -0.32, 0.13], [0, -0.34, 0.14], [0.2, -0.32, 0.13]];
+    lbFill(ctx, '#b0287a');
+    for (const [dx, dy, r] of curls) lbCircle(ctx, cx + s * dx, cy + s * dy, s * r * 1.1);
+    lbFill(ctx, '#ff5fb4');
+    for (const [dx, dy, r] of curls) lbCircle(ctx, cx + s * dx, cy + s * dy, s * r);
+    ctx.strokeStyle = '#d63d92'; ctx.lineWidth = s * 0.02;
+    for (const [dx, dy, r] of curls) { ctx.beginPath(); ctx.arc(cx + s * dx, cy + s * dy, s * r * 0.45, 0.3, 4.2); ctx.stroke(); }
+    ctx.restore();
+  },
+
+  bib(ctx, cx, cy, s) {
+    ctx.save();
+    // ties
+    ctx.strokeStyle = '#4aa3ff'; ctx.lineWidth = s * 0.05; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx - s * 0.24, cy - s * 0.36); ctx.quadraticCurveTo(cx - s * 0.2, cy - s * 0.56, cx - s * 0.04, cy - s * 0.58); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + s * 0.24, cy - s * 0.36); ctx.quadraticCurveTo(cx + s * 0.2, cy - s * 0.56, cx + s * 0.04, cy - s * 0.58); ctx.stroke();
+    // bib body: rounded shield with a neck notch cut in the top
+    const path = () => {
+      ctx.beginPath();
+      ctx.moveTo(cx - s * 0.3, cy - s * 0.38);
+      ctx.arc(cx, cy - s * 0.38, s * 0.14, Math.PI, 0, true); // neck notch, dipping into the bib
+      ctx.lineTo(cx + s * 0.3, cy - s * 0.38);
+      ctx.quadraticCurveTo(cx + s * 0.44, cy - s * 0.3, cx + s * 0.42, cy);
+      ctx.quadraticCurveTo(cx + s * 0.4, cy + s * 0.46, cx, cy + s * 0.48);
+      ctx.quadraticCurveTo(cx - s * 0.4, cy + s * 0.46, cx - s * 0.42, cy);
+      ctx.quadraticCurveTo(cx - s * 0.44, cy - s * 0.3, cx - s * 0.3, cy - s * 0.38);
+      ctx.closePath();
+    };
+    lbFill(ctx, '#fff');
+    path(); ctx.fill();
+    ctx.strokeStyle = '#4aa3ff'; ctx.lineWidth = s * 0.05; path(); ctx.stroke();
+    // a little yellow duck print
+    lbFill(ctx, '#ffd84a');
+    lbEllipse(ctx, cx + s * 0.02, cy + s * 0.14, s * 0.15, s * 0.1);
+    lbCircle(ctx, cx - s * 0.1, cy + s * 0.0, s * 0.08);
+    lbFill(ctx, '#ff9a3a');
+    lbEar(ctx, cx - s * 0.17, cy - s * 0.01, cx - s * 0.25, cy + s * 0.02, cx - s * 0.17, cy + s * 0.04);
+    lbFill(ctx, '#333');
+    lbCircle(ctx, cx - s * 0.11, cy - s * 0.02, s * 0.015);
+    ctx.restore();
+  },
+
+  web(ctx, cx, cy, s) {
+    ctx.save();
+    const R = s * 0.52, n = 8;
+    ctx.strokeStyle = '#5a5f7a'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    // spokes
+    ctx.lineWidth = s * 0.022;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU + 0.2;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); ctx.stroke();
+    }
+    // rings, sagging slightly between spokes
+    ctx.lineWidth = s * 0.018;
+    for (const f of [0.22, 0.42, 0.62, 0.82, 1]) {
+      ctx.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const a0 = (i - 1) / n * TAU + 0.2, a1 = i / n * TAU + 0.2, am = (a0 + a1) / 2;
+        const p1 = [cx + Math.cos(a1) * R * f, cy + Math.sin(a1) * R * f];
+        if (i === 0) { ctx.moveTo(p1[0], p1[1]); continue; }
+        ctx.quadraticCurveTo(cx + Math.cos(am) * R * f * 0.86, cy + Math.sin(am) * R * f * 0.86, p1[0], p1[1]);
+      }
+      ctx.stroke();
+    }
+    // dewdrops
+    lbFill(ctx, '#bfe8ff');
+    for (const [a, f] of [[0.6, 0.62], [2.5, 0.82], [4.3, 0.42], [5.4, 1]]) lbCircle(ctx, cx + Math.cos(a + 0.2) * R * f, cy + Math.sin(a + 0.2) * R * f, s * 0.03);
+    ctx.restore();
+  },
+
+  pen(ctx, cx, cy, s) {
+    ctx.save();
+    // an ink squiggle it just wrote
+    ctx.strokeStyle = '#2f6fe0'; ctx.lineWidth = s * 0.035; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - s * 0.52, cy + s * 0.44);
+    ctx.bezierCurveTo(cx - s * 0.42, cy + s * 0.28, cx - s * 0.32, cy + s * 0.56, cx - s * 0.22, cy + s * 0.42);
+    ctx.stroke();
+    ctx.translate(cx + s * 0.02, cy - s * 0.02);
+    ctx.rotate(Math.PI / 4);
+    ctx.lineJoin = 'round'; ctx.strokeStyle = '#1f3a7a'; ctx.lineWidth = s * 0.025;
+    const L = s * 0.62, w = s * 0.13;
+    // metal tip
+    lbFill(ctx, '#c8ccd6');
+    ctx.beginPath(); ctx.moveTo(-w / 2, L * 0.62); ctx.lineTo(w / 2, L * 0.62); ctx.lineTo(0, L * 0.92); ctx.closePath(); ctx.fill(); ctx.stroke();
+    lbFill(ctx, '#2f6fe0'); lbCircle(ctx, 0, L * 0.9, s * 0.018);
+    // barrel + grip
+    lbFill(ctx, '#4a8dff');
+    rr(ctx, -w / 2, -L * 0.72, w, L * 1.34, w * 0.4); ctx.fill(); ctx.stroke();
+    lbFill(ctx, '#1f3a7a');
+    rr(ctx, -w / 2, L * 0.3, w, L * 0.32, w * 0.2); ctx.fill();
+    // click button + clip
+    lbFill(ctx, '#ffd24a');
+    rr(ctx, -w * 0.3, -L * 0.86, w * 0.6, L * 0.16, w * 0.2); ctx.fill(); ctx.stroke();
+    lbFill(ctx, '#c8ccd6');
+    rr(ctx, w * 0.42, -L * 0.66, w * 0.24, L * 0.6, w * 0.12); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+});
+
+// ---- mode 6: Sound Blocks — Short Vowels ("C_T") ----
+// The first SOUND BLOCKS mode, and the first mode that TALKS: the word is
+// spoken when the picture appears (and after a miss, and when solved), a
+// speaker block replays it on demand, and the blank is the MIDDLE vowel.
+// Content comes from the phonics WORD_BANK (js/phonics.js), not a list here —
+// future reading modes (word families, rhymes, blends) query the same bank.
+// Distractors are two other short vowels picked fresh each round; SV_AVOID
+// removes swaps that would spell a word we'd rather not put on screen.
+const SV_AVOID = { six: ['e'] };
+const SV_WORDS = phonicsWords(w => w.pattern === 'CVC' && w.difficulty === 1);
+const SV_SPACING = 64; // px between spelled-out letters
+function svRound(w) {
+  const pool = shuffleLB(PH_VOWELS.split('').filter(v => v !== w.vowel && !(SV_AVOID[w.word] || []).includes(v)));
+  return { correct: w.vowel.toUpperCase(), options: [w.vowel, pool[0], pool[1]].map(v => v.toUpperCase()) };
+}
+class SoundBlocksMachine extends PuzzleBlocksMachine {
+  constructor(groundY) {
+    super(groundY, {
+      entries: SV_WORDS,
+      round: svRound,
+      drawPrompt(ctx, w, phase) {
+        LB_ICONS[w.image](ctx, 640, 150, 190);
+        const filled = phase === 'hold';
+        const n = w.word.length, vi = w.pattern.indexOf('V');
+        for (let i = 0; i < n; i++) {
+          const x = 640 + (i - (n - 1) / 2) * SV_SPACING;
+          if (i === vi && !filled) outlineText(ctx, '_', x, 285, 72, '#ffe156');
+          else outlineText(ctx, w.word[i].toUpperCase(), x, 285, 72, filled ? (i === vi ? '#ffe156' : '#7be07b') : '#fff');
+        }
+      },
+      // the vowel flies into the middle blank
+      flyTarget: w => ({ x: 640 + (w.pattern.indexOf('V') - (w.word.length - 1) / 2) * SV_SPACING, y: 285 }),
+      speak: w => w.speech,
+      holdTime: 1.2 // time to hear the finished word before the next picture
     });
   }
 }

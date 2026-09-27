@@ -56,7 +56,7 @@ const SONGS = {
 
 const AudioSys = {
   ctx: null, mg: null, sg: null,
-  song: null, songName: '', stepI: 0, nextT: 0, muted: false, bashCombo: 0,
+  song: null, songName: '', stepI: 0, nextT: 0, muted: false, ducked: false, bashCombo: 0,
 
   unlock() {
     if (!this.ctx) {
@@ -71,11 +71,19 @@ const AudioSys = {
       } catch (e) { return; }
     }
     if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    if (typeof Speech !== 'undefined') Speech.unlock(); // same first gesture unlocks the voice (iOS)
   },
+  musicLevel() { return this.muted ? 0 : this.ducked ? 0.15 : 0.5; },
   toggleMute() {
     this.muted = !this.muted;
-    if (this.mg) this.mg.gain.value = this.muted ? 0 : 0.5;
+    if (this.muted && typeof Speech !== 'undefined') Speech.cancel(); // mute silences the voice too
+    if (this.mg) this.mg.gain.value = this.musicLevel();
     if (this.sg) this.sg.gain.value = this.muted ? 0 : 0.6;
+  },
+  // Speech ducks the music under a spoken word, then restores it
+  duck(on) {
+    this.ducked = !!on;
+    if (this.mg) this.mg.gain.value = this.musicLevel();
   },
 
   tone(f0, f1, dur, type = 'square', vol = 0.12, when = 0, dest) {

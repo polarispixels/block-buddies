@@ -8,6 +8,53 @@ architecture; **MINOR** = new player-visible content (level, vehicle, enemy, pow
 **PATCH** = fixes and tuning. Every release bumps `GAME_VERSION` in `js/util.js`, adds an
 entry here, updates `docs/index.html`, and gets a git tag `vX.Y.Z`.
 
+## [1.32.0] - 2026-09-27
+
+### Added
+- **Sound Blocks: Short Vowels** — Puzzle Blocks mode #6 and the game's first
+  TALKING room (`'soundblocks'`, a press-gated rainbow door on Block Meadow
+  0-2's warm-up flat, x≈620). A picture, its word with the middle vowel
+  blanked ("C_T"), three vowel blocks; the word is spoken when the picture
+  appears, bump the right vowel and it flies into the gap, the word turns
+  green (the vowel gold), is spoken again, and pays one candy. Wrong vowels
+  wobble, cost nothing, and say the word again as a hint. 20 CVC words, four
+  per short vowel: cat bat hat fan · bed web pen ten · pig wig bib six ·
+  dog log box fox · bug sun cup bus. Distractors are two other short vowels
+  picked fresh each round (`SV_AVOID` keeps unwanted swaps off screen).
+- **Speaker block** — an opt-in engine hook (`mode.speak(entry)`): a fourth
+  bumpable block left of the answers (sunny tile, big-eyed loudspeaker, sound
+  waves ripple while it talks) that replays the word as often as wanted.
+- **`js/speech.js` — the `Speech` service**, game-level and independent of
+  Puzzle Blocks: `Speech.say(text)` / `cancel()` / `available` / `speaking`.
+  Browser `speechSynthesis`, en-US at rate 0.85, picks the most natural
+  local voice (scored, macOS joke voices excluded), falls back to the device
+  default, cancels the previous line, respects mute (M also cuts a word
+  mid-sentence), ducks the music while talking (with a watchdog for engines
+  that never fire `onend`), unlocks on the first gesture for iOS, cancels on
+  every scene change, and fails silently without a voice. Whole words only;
+  a `Speech.sources` seam lets curated prerecorded clips play ahead of TTS
+  later without touching callers. No server, no API.
+- **`js/phonics.js` — the word bank** (`WORD_BANK`, `phonicsWords(pred)`):
+  records with word, image, speech, pattern, vowel, onset, coda, family and
+  difficulty (pattern/vowel/onset/coda/family derived from the spelling), so
+  future reading modes query words by phonics instead of keeping lists.
+- Six new contact-sheet-reviewed icons: wig (popping off a surprised stand
+  head), bib, web, pen, and numeral cards six and ten.
+- Harness: 41 new checks — Speech with no engine, a recording fake engine
+  (voice pick, rate, cancel-previous, stale `onend`, ducking, watchdog, mute,
+  clip-source precedence and fallback, scene-change cancel), word-bank shape,
+  svRound over 500 rounds, the speaker solid's geometry, auto/replay/hint/
+  finished-word speech, a 50-round pool drive, and the room ridden for real
+  (walk-past, Space entry, quiet intro card, a real speaker bonk, a real
+  correct vowel, the exit).
+
+### Changed
+- Letter Blocks (beginning letters) and Ending Blocks now talk too: each
+  gains the speaker block and says its word when the picture appears, after
+  a miss, and when solved. Nothing else about either room changed.
+- The engine's mode contract documents `speak`; non-reading modes (Pattern,
+  Counting, Planet) are untouched and stay silent.
+
 ## [1.31.4] - 2026-09-24
 
 ### Added

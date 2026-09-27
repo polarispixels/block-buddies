@@ -74,7 +74,7 @@ sandbox.AudioContext = class {
 
 let rafCb = null;
 vm.createContext(sandbox);
-for (const f of ['util.js', 'audio.js', 'particles.js', 'entities.js', 'puzzleblocks.js', 'planetart.js', 'ride.js', 'beams.js', 'arcade.js', 'bashart.js', 'blockbash.js', 'flowerart.js', 'flowerscene.js', 'flowerland.js', 'surfart.js', 'surf.js', 'stationart.js', 'stationscene.js', 'station.js', 'dinoart.js', 'junglescene.js', 'rescue.js', 'worldmap.js', 'levels.js', 'game.js']) {
+for (const f of ['util.js', 'audio.js', 'speech.js', 'particles.js', 'entities.js', 'phonics.js', 'puzzleblocks.js', 'planetart.js', 'ride.js', 'beams.js', 'arcade.js', 'bashart.js', 'blockbash.js', 'flowerart.js', 'flowerscene.js', 'flowerland.js', 'surfart.js', 'surf.js', 'stationart.js', 'stationscene.js', 'station.js', 'dinoart.js', 'junglescene.js', 'rescue.js', 'worldmap.js', 'levels.js', 'game.js']) {
   const code = fs.readFileSync(path.join(ROOT, 'js', f), 'utf8');
   vm.runInContext(code, sandbox, { filename: f });
 }
@@ -1442,6 +1442,178 @@ check('no two consecutive ending puzzles repeat across 2+ reshuffles',
 check('every ending word appears within the first pass through the pool',
   new Set(elSeen.slice(0, elPool)).size === elPool);
 
+// ---------------- Speech service (js/speech.js, v1.32.0) ----------------
+// headless = no speechSynthesis: every call must be a harmless no-op
+check('Speech degrades safely with no speechSynthesis (unavailable, say() false, cancel no-throw)',
+  vm.runInContext(`(() => { try {
+    const ok = Speech.available === false && Speech.say('cat') === false; Speech.cancel(); Speech.update(1);
+    return ok && Speech.speaking === false; } catch (e) { return false; } })()`, sandbox));
+// now install a recording fake voice engine (lazy lookups pick it up)
+vm.runInContext(`
+  game.fakeSpeech = { spoken: [], cancels: 0, speaking: false, pending: false,
+    voices: [
+      { name: 'Daniel', lang: 'en-GB', localService: true },
+      { name: 'Zarvox', lang: 'en-US', localService: true },
+      { name: 'Samantha', lang: 'en-US', localService: true },
+      { name: 'Thomas', lang: 'fr-FR', localService: true }
+    ],
+    getVoices() { return this.voices; },
+    addEventListener() {},
+    speak(u) { this.spoken.push(u); },
+    cancel() { this.cancels++; }
+  };
+  window.speechSynthesis = game.fakeSpeech;
+  SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
+`, sandbox);
+const FS = () => vm.runInContext('game.fakeSpeech', sandbox);
+check('with a voice engine present Speech reports available', vm.runInContext('Speech.available', sandbox) === true);
+check('pickVoice prefers a natural en-US voice over en-GB, joke voices and other languages',
+  vm.runInContext('Speech.pickVoice().name', sandbox) === 'Samantha');
+vm.runInContext('AudioSys.unlock(); game.fakeSpeech.spoken.length = 0;', sandbox);
+check('say() queues a whole-word utterance in en-US at a slower-than-adult rate',
+  vm.runInContext("Speech.say('cat')", sandbox) === true && FS().spoken.length === 1 &&
+  FS().spoken[0].text === 'cat' && FS().spoken[0].lang === 'en-US' &&
+  FS().spoken[0].rate >= 0.8 && FS().spoken[0].rate <= 0.9 && FS().spoken[0].voice.name === 'Samantha');
+check('the music ducks while a word is spoken', vm.runInContext('Speech.speaking && AudioSys.ducked', sandbox) === true);
+const cancels0 = FS().cancels;
+vm.runInContext("Speech.say('dog')", sandbox);
+check('a new word cancels the one still speaking', FS().cancels > cancels0 && FS().spoken[1].text === 'dog');
+vm.runInContext('game.fakeSpeech.spoken[0].onend && game.fakeSpeech.spoken[0].onend()', sandbox);
+check('a stale utterance ending does not end the current one', vm.runInContext('Speech.speaking', sandbox) === true);
+vm.runInContext('game.fakeSpeech.spoken[1].onend()', sandbox);
+check('onend restores the music level', vm.runInContext('!Speech.speaking && !AudioSys.ducked', sandbox));
+vm.runInContext("Speech.say('sun'); for (let i = 0; i < 300; i++) Speech.update(1 / 60);", sandbox);
+check('the watchdog un-ducks the music when an engine never fires onend',
+  vm.runInContext('!Speech.speaking && !AudioSys.ducked', sandbox));
+vm.runInContext("Speech.say('hat'); AudioSys.toggleMute();", sandbox);
+check('muting (M) silences a word mid-sentence', vm.runInContext('AudioSys.muted && !Speech.speaking', sandbox));
+const spokenMuted = FS().spoken.length;
+check('while muted say() speaks nothing', vm.runInContext("Speech.say('bed')", sandbox) === false && FS().spoken.length === spokenMuted);
+vm.runInContext('AudioSys.toggleMute();', sandbox);
+// the prerecorded-clip seam: a source that has the word plays instead of TTS
+vm.runInContext(`
+  game.fakeClips = { played: [], has: k => k === 'cat', play(k, done) { this.played.push(k); this.done = done; }, stop() {} };
+  Speech.sources.push(game.fakeClips);
+`, sandbox);
+const spokenBeforeClip = FS().spoken.length;
+vm.runInContext("Speech.say('cat')", sandbox);
+check('a registered clip source plays its word INSTEAD of the synth voice',
+  vm.runInContext('game.fakeClips.played[0]', sandbox) === 'cat' && FS().spoken.length === spokenBeforeClip);
+vm.runInContext("game.fakeClips.done(); Speech.say('dog')", sandbox);
+check('words the clip source lacks fall back to the synth voice',
+  FS().spoken.length === spokenBeforeClip + 1 && FS().spoken[FS().spoken.length - 1].text === 'dog');
+vm.runInContext('Speech.sources.length = 0; game.goTitle();', sandbox);
+frames(2);
+check('a scene change cancels any word still being spoken', vm.runInContext('Speech.speaking', sandbox) === false);
+
+// ---------------- the phonics word bank (js/phonics.js) ----------------
+check('WORD_BANK holds 20 short-vowel CVC words, four per vowel',
+  vm.runInContext(`(() => { const ws = phonicsWords(w => w.pattern === 'CVC');
+    return ws.length === 20 && 'aeiou'.split('').every(v => ws.filter(w => w.vowel === v).length === 4); })()`, sandbox));
+check('records carry derived phonics metadata (pattern, vowel, onset, coda, family, speech, difficulty)',
+  vm.runInContext(`(() => { const c = WORD_BANK.cat;
+    return c.pattern === 'CVC' && c.vowel === 'a' && c.onset === 'c' && c.coda === 't' && c.family === '-at' &&
+      c.speech === 'cat' && c.image === 'cat' && c.difficulty === 1; })()`, sandbox));
+check('every bank word has a picture in LB_ICONS and speech text',
+  vm.runInContext('phonicsWords().every(w => typeof LB_ICONS[w.image] === "function" && typeof w.speech === "string" && w.speech.length > 0)', sandbox));
+check('the six new Short Vowels icons draw at 64/96/190 without throwing',
+  vm.runInContext(`(() => { try { const c = document.getElementById('game').getContext('2d');
+    for (const k of ['wig', 'bib', 'six', 'ten', 'web', 'pen']) for (const s of [64, 96, 190]) LB_ICONS[k](c, 200, 200, s);
+    return true; } catch (e) { return false; } })()`, sandbox));
+
+// ---------------- Sound Blocks: Short Vowels (mode #6) ----------------
+check('Sound Blocks is a mode of the generic engine, drawing its words from the bank',
+  vm.runInContext('new SoundBlocksMachine(620) instanceof PuzzleBlocksMachine && SV_WORDS.length === 20 && SV_WORDS.every(w => WORD_BANK[w.word] === w)', sandbox));
+check('rounds offer 3 unique vowel blocks including the middle vowel (500 rounds)',
+  vm.runInContext(`SV_WORDS.every(w => { for (let i = 0; i < 25; i++) { const r = svRound(w);
+    if (r.correct !== w.vowel.toUpperCase() || new Set(r.options).size !== 3 || !r.options.includes(r.correct) ||
+        !r.options.every(o => 'AEIOU'.includes(o))) return false; } return true; })`, sandbox));
+check('SV_AVOID keeps the unwanted swap off screen (SIX never offers E)',
+  vm.runInContext(`(() => { for (let i = 0; i < 200; i++) if (svRound(WORD_BANK.six).options.includes('E')) return false; return true; })()`, sandbox));
+vm.runInContext('game.testSV = new SoundBlocksMachine(620); game.fakeSpeech.spoken.length = 0;', sandbox);
+const SVT = () => vm.runInContext('game.testSV', sandbox);
+check('talking modes add a 4th SPEAKER solid with the answer-block size + underside, left of the answers',
+  SVT().solids.length === 4 && SVT().speaker && SVT().speaker.speaker === true && SVT().speaker.puzzleBlock &&
+  SVT().speaker.w === 84 && SVT().speaker.h === 84 && SVT().speaker.y + SVT().speaker.h === 430 &&
+  SVT().speaker.x + SVT().speaker.w < SVT().solids[0].x);
+check('the vowel flies into the MIDDLE blank', vm.runInContext('game.testSV.mode.flyTarget(game.testSV.current).x', sandbox) === 640);
+vm.runInContext('for (let i = 0; i < 40; i++) game.testSV.update(1 / 60);', sandbox);
+check('the word is spoken automatically when the puzzle starts',
+  FS().spoken.length === 1 && FS().spoken[0].text === SVT().current.speech && SVT().spokeN === 1);
+vm.runInContext('game.testSV.onAnswer(game.testSV.speaker); game.testSV.onAnswer(game.testSV.speaker);', sandbox);
+check('bumping the speaker replays the word (a double bonk is absorbed by its cooldown)',
+  FS().spoken.length === 2 && FS().spoken[1].text === SVT().current.speech && SVT().state === 'idle');
+vm.runInContext('for (let i = 0; i < 30; i++) game.testSV.update(1 / 60); game.testSV.onAnswer(game.testSV.speaker);', sandbox);
+check('the speaker replays as often as wanted', FS().spoken.length === 3);
+const svCandy = vm.runInContext('game.candy', sandbox);
+const svWrong = SVT().slots.findIndex(s => s.value !== SVT().answer);
+vm.runInContext(`game.testSV.onAnswer(game.testSV.solids[${svWrong}]); for (let i = 0; i < 30; i++) game.testSV.update(1 / 60);`, sandbox);
+check('a wrong vowel wobbles, costs nothing, and says the word again as a hint',
+  SVT().state === 'idle' && vm.runInContext('game.candy', sandbox) === svCandy && FS().spoken.length === 4);
+const svWord = SVT().current.word;
+const svRight = SVT().slots.findIndex(s => s.value === SVT().answer);
+vm.runInContext(`game.testSV.onAnswer(game.testSV.solids[${svRight}]); for (let i = 0; i < 50; i++) game.testSV.update(1 / 60);`, sandbox);
+check('the right vowel completes the word, pays one candy, and says the finished word',
+  SVT().state === 'hold' && vm.runInContext('game.candy', sandbox) === svCandy + 1 &&
+  FS().spoken.length === 5 && FS().spoken[4].text === svWord);
+vm.runInContext('for (let i = 0; i < 120; i++) game.testSV.update(1 / 60);', sandbox);
+check('the next picture follows and speaks its own word',
+  SVT().state === 'idle' && SVT().current.word !== svWord && FS().spoken[FS().spoken.length - 1].text === SVT().current.speech);
+vm.runInContext(`
+  game.testSV2 = new SoundBlocksMachine(620); game.testSVSeen = [];
+  for (let i = 0; i < 50; i++) {
+    game.testSVSeen.push(game.testSV2.current.word);
+    const ok = game.testSV2.slots.findIndex(s => s.value === game.testSV2.answer);
+    game.testSV2.onAnswer(game.testSV2.solids[ok]);
+    for (let f = 0; f < 140; f++) game.testSV2.update(1 / 60);
+  }`, sandbox);
+const svSeen = vm.runInContext('game.testSVSeen', sandbox);
+check('Sound Blocks deals all 20 words in the first pass and never repeats back-to-back',
+  new Set(svSeen.slice(0, 20)).size === 20 && svSeen.every((w, i) => i === 0 || w !== svSeen[i - 1]));
+check('Beginning + Ending Letters reuse the speech layer (speaker block + spoken word)',
+  vm.runInContext(`[new LetterBlocksMachine(620), new EndingLetterBlocksMachine(620)].every(m =>
+    m.speaker && m.solids.length === 4 && m.mode.speak(m.current) === m.current.word)`, sandbox));
+check('non-reading modes stay silent (no speaker block)',
+  vm.runInContext('[new PatternBlocksMachine(620), new CountBlocksMachine(620), new PlanetBlocksMachine(620)].every(m => !m.speaker && m.solids.length === 3)', sandbox));
+
+// ---------------- secret: SOUND BLOCKS room (Block Meadow 0-2) ----------------
+vm.runInContext("game.startLevel('meadow2')", sandbox);
+frames(150);
+check('Block Meadow 0-2 has a press-gated rainbow door to SOUND BLOCKS',
+  vm.runInContext("game.level.subDoors.some(d => d.sub === 'soundblocks' && d.press)", sandbox));
+put(540, 620 - 94);
+frames(30, { ArrowRight: 1 });
+check('walking across the Sound Blocks door never auto-enters', G().level.n === 'meadow2' && G().player.x > 660);
+put(620 - 35, 620 - 94);
+frames(10);
+tap('Space');
+frames(10);
+check('standing on the door + Space enters SOUND BLOCKS', G().level.n === 'soundblocks');
+frames(150); // the intro card: machines don't update, so nothing is said over it
+check('the room stays quiet during its intro card', vm.runInContext('game.level.puzzle.spokeN', sandbox) === 0);
+frames(40);
+const SVR = () => vm.runInContext('game.level.puzzle', sandbox);
+check('the room speaks its first word once play begins',
+  SVR().spokeN >= 1 && FS().spoken[FS().spoken.length - 1].text === SVR().current.speech);
+const svrSpoke = SVR().spokeN;
+vm.runInContext('game.player.x = game.level.puzzle.speaker.x + 42 - game.player.w / 2; game.player.y = 620 - game.player.h; game.player.vx = 0; game.player.vy = 0;', sandbox);
+tap('ArrowUp');
+frames(40);
+check('a real jump into the SPEAKER block replays the word', SVR().spokeN === svrSpoke + 1 && SVR().state === 'idle');
+const svrCandy = G().candy;
+const svrRight = SVR().slots.find(s => s.value === SVR().answer);
+vm.runInContext(`game.player.x = ${svrRight.x} - game.player.w / 2; game.player.y = 620 - game.player.h; game.player.vx = 0; game.player.vy = 0;`, sandbox);
+tap('ArrowUp');
+frames(130);
+check('a real jump into the right vowel pays one candy', G().candy === svrCandy + 1);
+vm.runInContext('game.player.x = 1150 - game.player.w / 2; game.player.y = 620 - game.player.h; game.player.vx = 0; game.player.vy = 0;', sandbox);
+frames(5);
+check('the EXIT returns to Block Meadow 0-2 with no puzzle or voice leaking out',
+  G().level.n === 'meadow2' && G().state === 'play' && !G().level.puzzle && !vm.runInContext('Speech.speaking', sandbox));
+vm.runInContext('game.goTitle(); delete window.speechSynthesis; delete globalThis.SpeechSynthesisUtterance; Speech.voice = null;', sandbox);
+frames(3);
+check('the harness restores a voiceless browser for the rest of the run', vm.runInContext('Speech.available', sandbox) === false);
+
 // ---------------- secret: ENDING LETTER BLOCKS (Cloud World) ----------------
 vm.runInContext('game.startLevel(3)', sandbox);
 frames(150);
@@ -1589,7 +1761,7 @@ vm.runInContext(`
 const cbBonus = vm.runInContext('game.testCBBonus', sandbox);
 check('every solve pays 1 candy; the fifth solve throws the bonus party (+2 extra, star banner)',
   cbBonus.slice(0, 4).every(([d, b]) => d === 1 && !b) && cbBonus[4][0] === 3 && cbBonus[4][1] === true);
-check('letter rooms keep the engine default hold (holdTime is opt-in per mode)',
+check('letter rooms keep the engine default hold (holdTime is opt-in per mode; Sound Blocks opts in)',
   vm.runInContext('new LetterBlocksMachine(620).mode.holdTime === undefined', sandbox));
 
 // ---------------- Puzzle Blocks engine: object-shaped answers (blockSize / drawBlock hooks, v1.30.0) ----------------

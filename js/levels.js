@@ -28,6 +28,7 @@ const LEVEL_META = {
   cloud2: { name: 'THE WEATHER FACTORY 2-2', theme: 'cloud', music: 'cloud' }, // stage two: weather recipes
   letterblocks: { name: 'LETTER BLOCKS', theme: 'meadow', music: 'meadow' },
   endingblocks: { name: 'ENDING BLOCKS', theme: 'cloud', music: 'cloud' },
+  soundblocks: { name: 'SOUND BLOCKS', theme: 'meadow', music: 'meadow' }, // Puzzle Blocks mode #6: short vowels, the first TALKING room
   countblocks: { name: 'COUNTING BLOCKS', theme: 'mountain', music: 'mountain' }, // Quantity Blocks: Count the Objects
   planetblocks: { name: 'PLANET BLOCKS', theme: 'space', music: 'space' }, // Puzzle Blocks mode #5: biggest / smallest / most / fewest moons
   flowerland: { name: 'RAINBOW SPIDER FLOWER LAND', theme: 'meadow', music: 'forest' }, // Jack's storybook level (js/flowerland.js)
@@ -732,6 +733,10 @@ function buildLevel(n) {
     // ---- warm-up: pure meadow comfort ----
     lv.hints.push({ x: 300, y: G - 190, icon: 'arrows' });
     candyRow(lv, 350, 750, G - 50, 4);
+    // SOUND BLOCKS (v1.32.0): the next reading room after the meadow's
+    // Letter Blocks — press-gated on the warm-up flat, well clear of the
+    // first spider's patrol (790-1110)
+    lv.subDoors.push(new SubDoor(620, G, 'soundblocks', 'rainbow', { press: true }));
     spider(lv, 950, G, 'walk', { range: 160 });
     addBlockPile(lv, 1150, G, 2, 1);
     addPlat(lv, 1380, 480, 200);
@@ -1213,6 +1218,19 @@ function buildLevel(n) {
     lv.checks.push(new Checkpoint(120, G));
     lv.decor.clouds = [];
     for (let i = 0; i < 8; i++) lv.decor.clouds.push({ x: rand(0, lv.w), y: rand(60, 400), s: rand(0.6, 1.4) });
+  }
+
+  if (n === 'soundblocks') { // ---------------- SOUND BLOCKS: SHORT VOWELS (v1.32.0)
+    // Letter Blocks' layout (picture + word up top, three answer blocks, an
+    // always-open EXIT, continuous replay) plus the engine's SPEAKER block on
+    // the left: bonk it to hear the word again, as often as you like.
+    lv.w = 1280; lv.h = 720;
+    lv.playerStart = { x: 90, y: G - 94 };
+    addGround(lv, 0, 1280, G);
+    lv.puzzle = new SoundBlocksMachine(G);
+    for (const s of lv.puzzle.solids) lv.solids.push(s);
+    lv.exitDoors.push(new ExitDoor(1150, G));
+    lv.checks.push(new Checkpoint(120, G));
   }
 
   if (n === 'jungle2') { // ---------------- THE GREAT DINOSAUR RESCUE (Dino Jungle stage 1, v1.28.0)
