@@ -1,8 +1,16 @@
 # Block Buddies: The Adventures of Jack-Jack and Becca
 
 A zero-build, zero-dependency 2D canvas platformer built for a five-year-old.
-Ten worlds, three bosses, three vehicles, eight secret mini-games, procedural
-art and audio, installable PWA.
+Ten worlds with bosses, vehicles and secret mini-games, procedural art and
+audio, installable PWA.
+
+## Status
+
+- **Version:** v1.32.1
+- **Live:** https://polarispixels.github.io/block-buddies/
+- **Last verified:** 2026-12-16
+
+## Links
 
 - **Play:** https://polarispixels.github.io/block-buddies/
 - **Developer & agent docs:** https://polarispixels.github.io/block-buddies/docs/

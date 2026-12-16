@@ -75,7 +75,7 @@
 <header>
   <h1>🙂 Block Buddies: The Adventures of Jack-Jack and Becca</h1>
   <p>Developer &amp; agent documentation — everything a human or agentic collaborator needs to understand, extend, and safely ship changes to the game.</p>
-  <span class="badge">v1.32.0</span>
+  <span class="badge">v1.32.1</span>
   <a class="badge play" href="../">▶ Play the game</a>
   <a class="badge" href="characters/">🖍️ Character gallery</a>
   <a class="badge" href="https://github.com/polarispixels/block-buddies">Source repo</a>
@@ -102,7 +102,7 @@
 
 <h2 id="overview">Overview &amp; design north star</h2>
 <p><strong>Block Buddies</strong> is a 2D cartoon platformer built for Jack, a five-year-old. It is a
-single HTML page plus six plain JavaScript files — <em>no build step, no dependencies, no asset files</em>.
+single HTML page plus the plain JavaScript files in <code>js/</code> — <em>no build step, no dependencies, no asset files</em>.
 All art is procedural canvas drawing and all audio is procedural WebAudio. It runs from
 <code>file://</code>, from GitHub Pages, and as an installable PWA (fullscreen "Add to Home Screen" play,
 including iPhone).</p>
@@ -134,10 +134,11 @@ which doubles as a quick way to confirm a live deploy took effect. Every release
   <li>Bump <code>GAME_VERSION</code> in <code>js/util.js</code></li>
   <li>Add a matching <code>## [x.y.z]</code> entry to <code>CHANGELOG.md</code> (Keep-a-Changelog style)</li>
   <li>Update the version badge in this document (<code>docs/index.html</code>)</li>
+  <li>Update the Status block in <code>README.md</code> (version and last verified date)</li>
   <li>Tag the release commit: <code>git tag vX.Y.Z &amp;&amp; git push --tags</code></li>
 </ol>
-<p>The test harness enforces #1–#3: it fails if <code>GAME_VERSION</code> isn't valid SEMVER, if the
-changelog lacks an entry for it, or if this page doesn't mention it.</p>
+<p>The test harness enforces #1–#4: it fails if <code>GAME_VERSION</code> isn't valid SEMVER, if the
+changelog lacks an entry for it, if this page's badge or footer doesn't show it, or if the README Status version differs. The date and the tag are not checked.</p>
 
 <h2 id="hard-rules">Hard rules</h2>
 <div class="callout rule">
@@ -150,7 +151,7 @@ changelog lacks an entry for it, or if this page doesn't mention it.</p>
 </div>
 
 <h2 id="architecture">Architecture</h2>
-<p>Nine scripts loaded by <code>index.html</code> in a fixed order; they share globals (no modules), so
+<p>The scripts in <code>js/</code> are loaded by <code>index.html</code> in the order it lists them; they share globals (no modules), so
 <strong>load order matters</strong>:</p>
 <div class="tablewrap"><table>
   <tr><th>File</th><th>Contents</th></tr>
@@ -183,8 +184,10 @@ changelog lacks an entry for it, or if this page doesn't mention it.</p>
   <li><strong>Numbering (since v1.9.0):</strong> players see worlds <strong>0–9</strong>; ALL code, saves, and tests still use internal <code>n = 1–10</code> (<code>buildLevel(n)</code>, <code>ffbg_unlocked</code>, the harness). Displayed number = <code>n − 1</code>, applied only at the display layer: intro card, medallion badges, and title digit keys. Never renumber the internals — that breaks saves.</li>
   <li><strong>Linear world chains (since v1.20.0):</strong> each world is an ordered stage list
   (<code>WORLD_STAGES</code> in <code>levels.js</code>: worlds 0–3 chain into their stage-2
-  levels, and since v1.21.0 world 6 opens with the Desert Sand Slide; everything else is single-stage
-  until its stage 2 ships). A stage's ending is its
+  levels <code>'meadow2'</code>, <code>'water2'</code>, <code>'cloud2'</code> and <code>'mountain2'</code>;
+  world 6 is <code>'sandslide'</code> then the rally; world 8 is Space Maze then <code>'space2'</code>;
+  world 9 is <code>'jungle2'</code> then Dino Jungle; the other worlds are single-stage).
+  A stage's ending is its
   archway (<code>{advance: true}</code> SubDoor) → a light ~2.4s <em>STAGE CLEAR</em> card → the next
   stage as a full level. The <em>final</em> stage's golden star completes the WORLD: full party, next
   world unlocked, and that world's stage progress resets so a beaten chain replays from its start.
@@ -454,7 +457,7 @@ sequencer reading per-theme note tables in <code>SONGS</code> (every world has i
 unlocks on the first user input, as browsers require.</p>
 
 <h2 id="levels">The ten worlds, level by level</h2>
-<p>Headers below show the <strong>displayed</strong> number with the internal <code>n</code> beside it. Worlds 0–4 are the base run, advanced by star gates; 5–9 unlock by beating the
+<p>Headers below show the <strong>displayed</strong> number with the internal <code>n</code> beside it. Worlds 0–4 are the base run, advanced by stage archways (worlds 0–3 are two-stage chains); 5–9 unlock by beating the
 previous world's boss or finale. Every level ends in a celebration. "New here" lists mechanics that
 did not exist in any earlier level; "Cameos" lists returning elements from earlier worlds.</p>
 
@@ -462,11 +465,11 @@ did not exist in any earlier level; "Cameos" lists returning elements from earli
 <h3>0 · Block Meadow <small>(theme <code>meadow</code>, internal <code>n=1</code>)</small></h3>
 <dl>
   <dt>Biome</dt><dd>Sunny grass meadow: smiling sun with rotating rays, rolling hills, flowers, round trees, drifting clouds. World 4200&nbsp;px wide, flat ground at y=620.</dd>
-  <dt>Objective</dt><dd>Tutorial run to the star gate. Floating keycap hints teach ◀▶ movement, ▲ jump, and Space to throw.</dd>
+  <dt>Objective</dt><dd>Tutorial run to the stage archway (x≈4230) into BLOCK MEADOW 0-2, whose finale star completes the world. Floating keycap hints teach ◀▶ movement, ▲ jump, and Space to throw.</dd>
   <dt>Enemies</dt><dd>3 walking spiders (purple, googly-eyed, patrol a fixed range).</dd>
-  <dt>New here</dt><dd>Everything foundational: running/jumping, candy collecting, hearts, checkpoints, block piles, platforms, the 🔥 fire block and throwing, the star gate. Since v1.14.0, also the <strong>Big Buddy</strong> teaching sequence after the last checkpoint: a glowing turquoise <strong>Buddy Block</strong> (x≈3540) bonked from below releases a waddling gold mushroom — catch it to grow ~1.4× and soak one free hit — and a pink-striped <strong>candy crate</strong> (x≈3920) near the gate that only BIG Jack can smash open.</dd>
+  <dt>New here</dt><dd>Everything foundational: running/jumping, candy collecting, hearts, checkpoints, block piles, platforms, the 🔥 fire block and throwing, the stage archway. Since v1.14.0, also the <strong>Big Buddy</strong> teaching sequence after the last checkpoint: a glowing turquoise <strong>Buddy Block</strong> (x≈3540) bonked from below releases a waddling gold mushroom — catch it to grow ~1.4× and soak one free hit — and a pink-striped <strong>candy crate</strong> (x≈3920) near the archway that only BIG Jack can smash open.</dd>
   <dt>Pickups</dt><dd>Fire ×2, heart ×1, candy rows and arcs.</dd>
-  <dt>Cameos</dt><dd>None — this is the origin. Its walk spider, candy trails, checkpoints, and star gate recur in every later world.</dd>
+  <dt>Cameos</dt><dd>None — this is the origin. Its walk spider, candy trails, checkpoints, and goal star recur in every later world.</dd>
   <dt>Secret</dt><dd>A suspiciously oversized green pipe (x≈2950) with a face keeps <em>burping candy</em> — walk into it and FWOOOP: the <strong>Secret Pipe Room</strong> (see Mini-games). Since v1.18.0, a rainbow-sparkle door (x≈2700, just before the pipe) leads into <strong>Letter Blocks: Beginning Letters</strong> (see Mini-games) — since v1.19.2 entering it is deliberate: stand on it and press Space/★ (a bobbing key hint appears), it never swallows a passer-by. And since v1.15.0, not secret at all: the <strong>stage archway to BLOCK MEADOW 0-2</strong> (x≈4230, star + "2" badge) — since v1.20.0 it IS the world's ending (the star gate is gone): walking in plays the stage-clear beat and the meadow continues in 0-2, whose finale star completes the world. And since v1.25.0 a giant press-gated <strong>flower door</strong> on 0-2's calm middle flat (x≈2900) opens <strong>Rainbow Spider Flower Land</strong>, Jack's own storybook level (see Mini-games).</dd>
 </dl>
 </div>
@@ -475,11 +478,11 @@ did not exist in any earlier level; "Cameos" lists returning elements from earli
 <h3>1 · Underwater World <small>(theme <code>water</code>, internal <code>n=2</code>)</small></h3>
 <dl>
   <dt>Biome</dt><dd>Deep blue sea: light rays, swaying seaweed, coral, background fish, rising bubbles. 4200 × 1200 world (taller than the screen), seabed at y=1130, sandy ruins columns.</dd>
-  <dt>Objective</dt><dd>Swim to the star gate on the seabed.</dd>
+  <dt>Objective</dt><dd>Swim to the stage archway on the seabed (x≈3880) into SUNKEN TEMPLE 1-2, whose treasure star completes the world.</dd>
   <dt>Enemies</dt><dd>5 swimming spiders patrolling open water.</dd>
   <dt>New here</dt><dd><strong>4-direction swimming</strong> (<code>lv.water</code>: ▲▼ ascend/descend, gravity off), the ❄️ ice block, and a physics gag: frozen swim-spiders float upward like ice cubes.</dd>
   <dt>Pickups</dt><dd>Ice ×2, heart ×1, candy.</dd>
-  <dt>Cameos</dt><dd>Checkpoints, candy trails, star gate. The swim movement introduced here returns as zero-gravity flight in Space Maze.</dd>
+  <dt>Cameos</dt><dd>Checkpoints, candy trails, goal star. The swim movement introduced here returns as zero-gravity flight in Space Maze.</dd>
   <dt>Secret</dt><dd>A seaweed-framed cave on the seafloor breathes a strange <em>stream of bubbles</em> — swimming in discovers the <strong>Secret Bubble Maze</strong> (see Mini-games). Since v1.26.0 a surfboard planted in the sand near the start (x≈450, press-gated: touch it and press Space/★) leads up to <strong>Ocean Surf</strong>, the surfboard ride (see Mini-games). And since v1.16.0, in plain sight: the <strong>stage archway to SUNKEN TEMPLE 1-2</strong> (x≈3880 on the seabed) — the cause-and-effect puzzle temple, and since v1.20.0 the world's ending (the star gate is gone): the temple's treasure star completes the world.</dd>
 </dl>
 </div>
@@ -488,7 +491,7 @@ did not exist in any earlier level; "Cameos" lists returning elements from earli
 <h3>2 · Cloud World <small>(theme <code>cloud</code>, internal <code>n=3</code>)</small></h3>
 <dl>
   <dt>Biome</dt><dd>Sky kingdom: fluffy sleepy-faced cloud platforms, background rainbow arcs, flapping birds. 4600&nbsp;px wide with <em>no ground</em> — only floating platforms.</dd>
-  <dt>Objective</dt><dd>Hop the cloud islands and one-way platforms, activate two rainbow bridges to span the gaps, reach the star gate.</dd>
+  <dt>Objective</dt><dd>Hop the cloud islands and one-way platforms, activate two rainbow bridges to span the gaps, reach the stage archway to THE WEATHER FACTORY 2-2 (its lonely star completes the world).</dd>
   <dt>Enemies</dt><dd>2 jumping spiders (new) and 2 walking spiders.</dd>
   <dt>New here</dt><dd>🌈 rainbow block (the <strong>befriending</strong> mechanic), one-way pass-through platforms, pink bouncy spring blocks, rainbow bridges, and <strong>cloud-catch</strong> (<code>lv.fallCatch</code>): falling never hurts — a smiling cloud scoops the player back up.</dd>
   <dt>Pickups</dt><dd>Rainbow ×2, heart ×1, candy.</dd>
@@ -1257,19 +1260,14 @@ beyond the obvious level. The rules that keep secrets fair for a five-year-old:<
 <p>The backlog lives in
 <a href="https://github.com/polarispixels/block-buddies/blob/main/BACKLOG.md"><code>BACKLOG.md</code></a>
 at the repo root — the single source of truth for what gets built next, updated in the same commit
-as each release. Current phase (the <em>Puzzle &amp; Long-Level</em> direction): longer levels, more
-cognitive problem solving, cause-and-effect and multi-step reasoning, delivered mainly as
-<strong>Stage 2 expansions</strong> of existing worlds (8–15 min each; Block Meadow 0-2 was the
-first). Next up: <strong>Underwater 1-2: The Sunken Temple</strong>, then the Weather Factory and
-the Frozen Observatory — an intentional ramp from cause-and-effect through systems thinking to
-multi-step spatial reasoning. Design pillar throughout: <em>curiosity + experimentation + thinking +
+as each release. Its status board says what is shipped and what is next; this page does not repeat it. The direction is longer levels, more cognitive problem solving, cause-and-effect and multi-step reasoning, delivered mainly as <strong>Stage 2 expansions</strong> of existing worlds (8–15 min each; Block Meadow 0-2 was the first). Design pillar throughout: <em>curiosity + experimentation + thinking +
 discovery</em>, wordless, forgiving, and funny (never gate progression behind a secret; see the
 secret design rules above).</p>
 
 <h2 id="progression">Progression &amp; persistence</h2>
 <ul>
-  <li><strong>Base run:</strong> star gates advance worlds 0 → 1 → 2 → 3 → 4 (internal <code>n</code> 1 → 5).</li>
-  <li><strong>Unlock chain:</strong> beating each boss/finale unlocks the next world — Zombie Cave → world 5, King Magma → 6, Rally finish → 7, Coronation → 8, Maze star → 9. (Internally these write <code>ffbg_unlocked</code> = 6–10, unchanged — saves intact.) Party exits chain from Zombie Cave straight through to Dino Jungle and back to the title.</li>
+  <li><strong>Base run:</strong> each stage archway advances to the next stage, and each world's final star completes it and unlocks the next: 0 → 1 → 2 → 3 → 4 (internal <code>n</code> 1 → 5). The old star gates are gone.</li>
+  <li><strong>Unlock chain:</strong> beating each boss/finale unlocks the next world — Zombie Cave → world 5, King Magma → 6, Rally finish → 7, Coronation → 8, the Alien Space Station's escape pod → 9. (Internally these write <code>ffbg_unlocked</code> = 6–10, unchanged — saves intact.) Party exits chain from Zombie Cave straight through to Dino Jungle and back to the title.</li>
   <li><strong>Title screen:</strong> hero picker — <strong>Jack-Jack</strong> (cap) or <strong>Becca</strong> (curly blonde hair), stored internally as <code>'boy'</code>/<code>'girl'</code>; Up/Down or tap a portrait — and a level picker of ten medallions (Left/Right, tap, digit keys 0–9; locked worlds show a padlock). Selection defaults to the furthest unlocked level.</li>
 </ul>
 <h3>Secret keyboard combos (title screen, parents/developers only)</h3>
@@ -1283,8 +1281,9 @@ Presses must be ≤1.2&nbsp;s apart:</p>
 <div class="tablewrap"><table>
   <tr><th><code>localStorage</code> key</th><th>Meaning</th></tr>
   <tr><td><code>ffbg_unlocked</code></td><td>Highest unlocked level, <code>1</code>–<code>10</code> (internal — one higher than the displayed world number)</td></tr>
+  <tr><td><code>ffbg_stage</code></td><td>Furthest stage reached per world, as <code>"w:idx,w:idx"</code> (internal world number, 0-based stage index; only stages past the first are saved). Additive: old saves are unaffected</td></tr>
   <tr><td><code>ffbg_char</code></td><td>Chosen hero: <code>'boy'</code> or <code>'girl'</code></td></tr>
-  <tr><td><code>ffbg_mini</code></td><td>Comma list of completed mini-games (<code>cloudclimb,ascent,skyflight,volcanoescape,bubblemaze,piperoom,torchcave,zerog,treehouse,beatbash,zombietown</code>) — a gold star appears over a completed door</td></tr>
+  <tr><td><code>ffbg_mini</code></td><td>Comma list of completed sublevel ids (the string ids in <code>LEVEL_META</code> in <code>js/levels.js</code>; saved from <code>game.miniDone</code>) — a gold star appears over a completed door</td></tr>
   <tr><td><code>ffbg_royal</code></td><td><code>'1'</code> after the Unicorn Forest coronation — the hero is drawn with a crown everywhere, permanently</td></tr>
   <tr><td><code>ffbg_map</code></td><td>(since v1.31.0, additive) per-world <strong>World Map</strong> progress — JSON <code>{"&lt;w&gt;": {u, d, c, l}}</code>: unlocked/discovered/completed node ids + the last-played node. A world's first sight infers this once from <code>ffbg_stage</code>/<code>ffbg_unlocked</code>/<code>ffbg_mini</code>; the Down×5 reset clears it</td></tr>
 </table></div>
@@ -1293,10 +1292,12 @@ it breaks Jack's saved progress.</p>
 
 <h2 id="testing">Testing &amp; verification</h2>
 <ul>
-  <li><strong><code>node test/harness.js</code></strong> — a headless smoke test that stubs DOM/canvas/audio in a Node <code>vm</code> and <em>plays the entire game through</em>: every level, every boss stage, both endings, all vehicles, all twenty-six mini-games and stages (entry, play, puzzle solves, completion, and clean state restoration — including riding the Treehouse Trail's vines, ladder, throws, and bell for real, playing the whole Beat Bash: drive-by immunity, hit-window edges, whiffs, misses, band order, finale, and replay, and saving all of Zombie Town: reveal pan, all four rescues ridden for real, the premature-bell guard, and the midnight festival, plus the Big Buddy growth system: real bonk jumps into buddy blocks, the shroom chase, the damage-soak shrink, the big-only candy-crate smash, and sub-room survival, and the Escape-to-title shortcut with its fullscreen and touch guards, plus all of Block Meadow 0-2: the archway entry, both big-brick walls rammed for real, the refill re-arm cycle, and the finale, and the whole Sunken Temple: valve reversibility, every pearl riding its real current, the wrong-order stall and cage-strain paths, the waking door, and the treasure-star party, and the whole Weather Factory: lever reversibility and latching, the no-power dependency, every recipe, and the rainbow ridden across the gap, and the Letter Blocks learning room: content-data integrity, the puzzle controller's pool/shuffle/no-repeat/double-trigger logic, and the physical room ridden with real jumps — wrong answers, a correct answer through to its candy reward and next puzzle, leaving mid-animation, and replay, and the Ending Blocks room the same way plus its content-table shape proofs (every blank is the final letter, every icon already exists, the winning letter targets the word's end), and Sound Blocks plus the Speech service: a voiceless browser, a recording fake voice engine (voice choice, rate, cancel-previous, ducking, watchdog, mute, the clip-source seam, scene-change cancel), word-bank shape, the vowel rounds, and the room ridden for real including a real speaker-block bonk, and Counting Blocks: object-table integrity, layout geometry for every style × 1..10 objects, a 40-round ladder drive (tier bounds, sane distinct numerals, no back-to-back repeats, scatter only late), the count-up timeline, the fifth-solve bonus, and the mountain room ridden for real with a fresh ladder on re-entry, and all of Rainbow Spider Flower Land: the flower wall, shroom delivery and both grow cutscenes, key and gold doors, the guard shove and sleep, on-foot hat flight and its boundary, the bubble column bounced to the cloud with no input, the countdown, a race won with real jumps, the party, the exit, and the robot-wins rematch, and all of Ocean Surf ridden with a five-year-old's policy: both lessons, wave/shark/cannonball wipeouts with swim and remount, chests, ramp launches, the boat's aimed cannonballs, honk, ram and exit, the Kraken's rise, floating rocks, the rainbow re-spawner, five real shots to friendship, the fling, the launch with tricks above the screen, the island, the giant chest's 100 candy, and the exit, and all of the Alien Space Station: the dark values, a lurker's drop, a real fireball pop into candy, the web trap and shaking free, every battery move (door, elevator ride, vending, hologram, door 2, the hand's slap and its cell, the gravity float onto the ledge, the bridge walk), the sealed arena, shield blocks, fan and laser bursts, hot ejects, thrown spiders, the candy storm, the cinematic phases and skip, the world win, and the jungle hand-off, and all of the Great Dinosaur Rescue: the crash phases, every rescue ridden for real (the log shot, the three fruit reactions, the sound rings, wrong and right crystal bonks, the valve bloom and the launch pad, the Broken Canopy climbed hop by hop with real jumps including the bud’s branch onto the bloom, the fire breath, the burning patch and the valve, the freed baby burning its own pen open and Jack walking on through), the parade, the five barrier moves, the reunion, the T-rex run with stacked flips, the landing party, the stage hand-off and the title resume, plus the Puzzle Blocks engine/mode reuse contract: a throwaway numeric mode driven through a full round on the untouched engine, and the linear world chains: all three stage archways walked for real into their stage-clear beats, each final stage's star completing the world with unlock + party-onward checks, and title-screen stage resume, and the whole Desert Sand Slide: pattern rounds to the board, auto-riding, jumps, trick stacking, the rainbow friendship shot, part loss/re-queue economics, procgen spacing invariants over 60 random templates, the fifth part's victory run, and the mega-launch delivering the parts into the rally's skipped-hunt ceremony, and the whole Frozen Observatory: the beam raycast's redirect/crust/plume/loop-guard logic, every mirror bumped and every crust and vent hit with REAL fired shots, all three staircases ridden jump by jump, latch-across-respawn, the pickup re-arm rule, and the telescope cutscene through worldWin), touch-tap paths, title pickers, and versioning checks that parse the actual displayed docs badge/footer values, plus a BFS solvability proof of the space maze. 1081 checks; it must print <code>ALL CHECKS PASSED</code>. Run it 2–3× — a flaky pass usually means a real nondeterminism bug. <strong>Every new feature and every bug fix gets a check</strong> (regression checks have caught three shipped bugs).</li>
+  <li><strong><code>node test/harness.js</code></strong> — a headless smoke test that stubs DOM/canvas/audio in a Node <code>vm</code> and <em>plays the entire game through</em>: every level, every boss stage, both endings, all vehicles, all twenty-six mini-games and stages (entry, play, puzzle solves, completion, and clean state restoration — including riding the Treehouse Trail's vines, ladder, throws, and bell for real, playing the whole Beat Bash: drive-by immunity, hit-window edges, whiffs, misses, band order, finale, and replay, and saving all of Zombie Town: reveal pan, all four rescues ridden for real, the premature-bell guard, and the midnight festival, plus the Big Buddy growth system: real bonk jumps into buddy blocks, the shroom chase, the damage-soak shrink, the big-only candy-crate smash, and sub-room survival, and the Escape-to-title shortcut with its fullscreen and touch guards, plus all of Block Meadow 0-2: the archway entry, both big-brick walls rammed for real, the refill re-arm cycle, and the finale, and the whole Sunken Temple: valve reversibility, every pearl riding its real current, the wrong-order stall and cage-strain paths, the waking door, and the treasure-star party, and the whole Weather Factory: lever reversibility and latching, the no-power dependency, every recipe, and the rainbow ridden across the gap, and the Letter Blocks learning room: content-data integrity, the puzzle controller's pool/shuffle/no-repeat/double-trigger logic, and the physical room ridden with real jumps — wrong answers, a correct answer through to its candy reward and next puzzle, leaving mid-animation, and replay, and the Ending Blocks room the same way plus its content-table shape proofs (every blank is the final letter, every icon already exists, the winning letter targets the word's end), and Sound Blocks plus the Speech service: a voiceless browser, a recording fake voice engine (voice choice, rate, cancel-previous, ducking, watchdog, mute, the clip-source seam, scene-change cancel), word-bank shape, the vowel rounds, and the room ridden for real including a real speaker-block bonk, and Counting Blocks: object-table integrity, layout geometry for every style × 1..10 objects, a 40-round ladder drive (tier bounds, sane distinct numerals, no back-to-back repeats, scatter only late), the count-up timeline, the fifth-solve bonus, and the mountain room ridden for real with a fresh ladder on re-entry, and all of Rainbow Spider Flower Land: the flower wall, shroom delivery and both grow cutscenes, key and gold doors, the guard shove and sleep, on-foot hat flight and its boundary, the bubble column bounced to the cloud with no input, the countdown, a race won with real jumps, the party, the exit, and the robot-wins rematch, and all of Ocean Surf ridden with a five-year-old's policy: both lessons, wave/shark/cannonball wipeouts with swim and remount, chests, ramp launches, the boat's aimed cannonballs, honk, ram and exit, the Kraken's rise, floating rocks, the rainbow re-spawner, five real shots to friendship, the fling, the launch with tricks above the screen, the island, the giant chest's 100 candy, and the exit, and all of the Alien Space Station: the dark values, a lurker's drop, a real fireball pop into candy, the web trap and shaking free, every battery move (door, elevator ride, vending, hologram, door 2, the hand's slap and its cell, the gravity float onto the ledge, the bridge walk), the sealed arena, shield blocks, fan and laser bursts, hot ejects, thrown spiders, the candy storm, the cinematic phases and skip, the world win, and the jungle hand-off, and all of the Great Dinosaur Rescue: the crash phases, every rescue ridden for real (the log shot, the three fruit reactions, the sound rings, wrong and right crystal bonks, the valve bloom and the launch pad, the Broken Canopy climbed hop by hop with real jumps including the bud’s branch onto the bloom, the fire breath, the burning patch and the valve, the freed baby burning its own pen open and Jack walking on through), the parade, the five barrier moves, the reunion, the T-rex run with stacked flips, the landing party, the stage hand-off and the title resume, plus the Puzzle Blocks engine/mode reuse contract: a throwaway numeric mode driven through a full round on the untouched engine, and the linear world chains: all three stage archways walked for real into their stage-clear beats, each final stage's star completing the world with unlock + party-onward checks, and title-screen stage resume, and the whole Desert Sand Slide: pattern rounds to the board, auto-riding, jumps, trick stacking, the rainbow friendship shot, part loss/re-queue economics, procgen spacing invariants over 60 random templates, the fifth part's victory run, and the mega-launch delivering the parts into the rally's skipped-hunt ceremony, and the whole Frozen Observatory: the beam raycast's redirect/crust/plume/loop-guard logic, every mirror bumped and every crust and vent hit with REAL fired shots, all three staircases ridden jump by jump, latch-across-respawn, the pickup re-arm rule, and the telescope cutscene through worldWin), touch-tap paths, title pickers, and versioning checks that parse the actual displayed docs badge/footer values, plus a BFS solvability proof of the space maze. It must print <code>ALL CHECKS PASSED</code>. Run it 2–3× — a flaky pass usually means a real nondeterminism bug. <strong>Every new feature and every bug fix gets a check</strong> (regression checks have caught three shipped bugs).</li>
   <li><strong><code>tools/screenshot.sh &lt;name&gt; '&lt;js-hook&gt;'</code></strong> — real-render screenshots via Windows Chrome headless (WSL interop). Look at the PNGs: the harness's canvas stub cannot catch visual or layering bugs.</li>
   <li><code>node --check js/*.js</code> for quick syntax validation.</li>
   <li><strong>Deploy:</strong> commit + push to <code>main</code>; GitHub Pages rebuilds in ~40–60&nbsp;s. Verify with <code>curl -s &lt;live-url&gt;/js/&lt;file&gt;.js | grep &lt;new-string&gt;</code> — or check the version stamp on the live title screen.</li>
+  <li><strong>Roll back:</strong> <code>git revert &lt;bad-commit&gt;</code>, then release the revert as a new PATCH version through the normal release steps and push. Confirm the live version stamp. Never force-push or move a tag.</li>
+  <li><strong>Stuck Pages build:</strong> if the new version is not live about 2 minutes after the push, run <code>gh api repos/polarispixels/block-buddies/pages/builds/latest</code>. If it hangs at "building", request a fresh build with <code>gh api -X POST repos/polarispixels/block-buddies/pages/builds</code>.</li>
 </ul>
 
 <h2 id="collaborating">Collaborating: adding levels &amp; features</h2>
@@ -1350,7 +1351,7 @@ check that <em>actually fires</em> the projectile from ground level at the enemy
 
 </main>
 <footer>
-  Block Buddies v1.32.0 · built for Jack ·
+  Block Buddies v1.32.1 · built for Jack ·
   <a href="../">play</a> · <a href="https://github.com/polarispixels/block-buddies">github.com/polarispixels/block-buddies</a><br>
   This document is the onboarding reference for human and AI collaborators. Keep it in sync with
   <code>CLAUDE.md</code> (the in-repo agent instructions) whenever architecture or levels change.

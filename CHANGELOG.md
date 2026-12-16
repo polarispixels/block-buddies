@@ -8,6 +8,22 @@ architecture; **MINOR** = new player-visible content (level, vehicle, enemy, pow
 **PATCH** = fixes and tuning. Every release bumps `GAME_VERSION` in `js/util.js`, adds an
 entry here, updates `docs/index.html`, and gets a git tag `vX.Y.Z`.
 
+## [1.32.1] - 2026-12-16
+
+### Fixed
+- Docs page corrected where it disagreed with the code: script count, roadmap,
+  removed star gates, stage chains for worlds 8 and 9, the Dino Jungle unlock,
+  and the save key table (`ffbg_stage` was missing). No gameplay changes.
+
+### Added
+- README Status block, a "Where authority lives" table in `CLAUDE.md`, and
+  rollback and stuck-build steps in the docs.
+- Harness: 5 new checks that fail when the docs drift from the code (script
+  names, script count, save keys, stage chains, README version).
+
+### Changed
+- Every release now also updates the README Status block.
+
 ## [1.32.0] - 2026-09-27
 
 ### Added

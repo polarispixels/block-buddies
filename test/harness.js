@@ -4323,6 +4323,42 @@ check('docs footer displays exactly the current version', (function () {
   return !!m && m[1] === vm.runInContext('GAME_VERSION', sandbox);
 })());
 
+// ---- docs drift guards: the docs may not contradict the code ----
+const readRoot = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const docsHtml = readRoot('docs/index.html');
+const claudeMd = readRoot('CLAUDE.md');
+check('every script index.html loads is named in docs/index.html and CLAUDE.md', (function () {
+  const scripts = [...readRoot('index.html').matchAll(/<script src="(js\/[a-z0-9]+\.js)"><\/script>/g)].map(m => m[1]);
+  const missing = scripts.filter(s => !docsHtml.includes(s) || !claudeMd.includes(s));
+  if (missing.length) console.log('      missing: ' + missing.join(', '));
+  return scripts.length > 20 && missing.length === 0;
+})());
+check('docs/index.html states no hardcoded script count', !/(six|nine|\d+)\s+(plain JavaScript files|scripts loaded)/i.test(docsHtml));
+check('every ffbg_* key used in js/ has a row in the docs localStorage table', (function () {
+  const used = new Set();
+  for (const f of fs.readdirSync(path.join(ROOT, 'js')).filter(n => n.endsWith('.js'))) {
+    for (const m of readRoot('js/' + f).matchAll(/ffbg_[a-z_]+/g)) used.add(m[0]);
+  }
+  const rows = new Set([...docsHtml.matchAll(/<tr><td><code>(ffbg_[a-z_]+)<\/code><\/td>/g)].map(m => m[1]));
+  const missing = [...used].filter(k => !rows.has(k));
+  if (missing.length) console.log('      missing rows: ' + missing.join(', '));
+  return used.size >= 5 && missing.length === 0;
+})());
+check('docs chain bullet and CLAUDE.md name every string stage id in WORLD_STAGES', (function () {
+  const src = readRoot('js/levels.js');
+  const body = src.match(/const WORLD_STAGES = \{([^}]*)\}/)[1];
+  const ids = [...body.matchAll(/'([a-z0-9]+)'/g)].map(m => m[1]);
+  const bullet = (docsHtml.match(/Linear world chains[\s\S]*?<\/li>/) || [''])[0];
+  const claudeBlock = (claudeMd.match(/LINEAR WORLD CHAINS[\s\S]*?Persistence \(localStorage\)/) || [''])[0];
+  const missing = ids.filter(i => !bullet.includes(i) || !claudeBlock.includes(i));
+  if (missing.length) console.log('      missing ids: ' + missing.join(', '));
+  return ids.length >= 5 && missing.length === 0;
+})());
+check('README Status block shows exactly GAME_VERSION', (function () {
+  const m = readRoot('README.md').match(/\*\*Version:\*\*\s*v([0-9.]+)/);
+  return !!m && m[1] === vm.runInContext('GAME_VERSION', sandbox);
+})());
+
 check('game is titled Block Buddies everywhere', (function () {
   const idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const man = fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8');

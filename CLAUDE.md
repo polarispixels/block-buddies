@@ -34,13 +34,29 @@ step, zero dependencies. The design doc's success metric governs everything:
   the title screen — handy live-deploy check). Every release: bump it (MAJOR =
   breaks localStorage saves, MINOR = new level/feature, PATCH = fix), add a
   `## [x.y.z]` entry to `CHANGELOG.md`, update the badge in `docs/index.html`,
-  and `git tag vX.Y.Z && git push --tags`. The harness enforces the sync.
+  update the README Status block (version and last verified date), and
+  `git tag vX.Y.Z && git push --tags`. The harness enforces the version sync
+  (including the README version); the date and the tag are not checked.
 - It's a PWA (`manifest.webmanifest` + `sw.js`, network-first cache): "Add to
   Home Screen" gives fullscreen app-like play, including iPhone (where the
   in-game ⛶ button is hidden because Safari forbids the Fullscreen API).
 - There is also an older claude.ai artifact copy (single-file bundle) —
   abandoned in favor of Pages because the artifact iframe blocks fullscreen
   and public share links pin old versions. Don't maintain it unless asked.
+
+## Where authority lives
+
+| Question | Source of truth |
+|---|---|
+| Version | `GAME_VERSION` in `js/util.js`, plus the git tag and `CHANGELOG.md` |
+| What is next | `BACKLOG.md` status board |
+| Script load order | `index.html` |
+| Level ids and stage chains | `LEVEL_META` and `WORLD_STAGES` in `js/levels.js` |
+| Save keys | the localStorage table in `docs/index.html` |
+| Design reasons | `docs/superpowers/specs/` |
+| Deploy, rollback, stuck builds | `docs/index.html`, Testing & verification |
+
+Other docs link to these places. They do not copy the values.
 
 ## Hard rules
 
@@ -221,7 +237,8 @@ cleared by `goTitle` and any non-map `startWorld`. Only Space World
   ('cloudclimb', 'ascent', 'skyflight', 'volcanoescape', 'bubblemaze',
   'piperoom', 'torchcave', 'zerog', 'treehouse', 'beatbash', 'zombietown',
   'meadow2', 'water2', 'cloud2', 'mountain2', 'letterblocks', 'endingblocks', 'soundblocks', 'countblocks', 'planetblocks', 'flowerland', 'surf', 'space2', 'jungle2', 'blockbash'; since v1.20.0
-  meadow2/water2/cloud2/mountain2 are CHAIN STAGES started via `startLevel`, not
+  meadow2/water2/cloud2/mountain2/space2/jungle2 (and 'sandslide', which is not
+  in this list) are CHAIN STAGES started via `startLevel`, not
   sublevels — the rest are true sublevels), entered
   via `SubDoor` in `lv.subDoors` (styles cloud/cave/rainbow/crack/bubble/
   pipe/eyes/asteroid/ladder/garage/moonwell/stagegate — opts {press: true} makes
@@ -346,7 +363,7 @@ cleared by `goTitle` and any non-map `startWorld`. Only Space World
   every boss stage, both endings, vehicles, touch-tap paths, title pickers,
   plus a BFS solvability check of the space maze (zero sealed rooms, long
   goal path) and version/changelog/docs sync checks (the docs check parses the
-  actual badge/footer values). 1081 checks; must print
+  actual badge/footer values). Must print
   `ALL CHECKS PASSED`. Run it 2-3× — a
   flaky pass usually means a real nondeterminism bug. Add checks for every
   new feature and every bug fix (regression tests caught 3 shipped bugs).
@@ -375,43 +392,31 @@ projectile from ground level at the enemy and asserts the hit.
 
 ## Development method (agents)
 
+Model tiers and delegation rules: see global ~/.claude/CLAUDE.md.
+
 - Use whatever plugins, skills, and tools are appropriate for the task at hand
   — don't limit yourself to raw file edits when a better tool exists.
-- Use multi-agent architecture whenever appropriate to balance speed, quality,
-  and cost. Model assignment by phase:
-  - **Fable (top-level session)** — brainstorming/design decisions, specs and
-    implementation plans, architecture and progression/flow changes, reviewing
-    subagent output (e.g. contact-sheet art review), the trickiest debugging,
-    and final ship judgment.
-  - **Sonnet (subagents)** — substantive well-scoped work from a precise
-    brief: parallel art/level batches with their own verify loops, feature
-    implementation of a planned task, screenshot-iterate cycles.
-  - **Haiku (subagents)** — mechanical work: searches, renames, bulk data
-    edits, boilerplate, doc-sync sweeps.
-  - Solo work by the session model is fine when a task is small enough that
-    delegation overhead would cost more than it saves.
-  - NOTE: this file only steers delegation downward. The top-level session
-    model is chosen at launch (or `/model`) — Ryan's standing preference is
-    Fable there; if a session starts on a lesser model with architectural
-    work ahead, say so early instead of silently proceeding.
+- Project-specific routing on top of the global rules:
+  - **Top-level session:** architecture and progression/flow changes, and
+    reviewing subagent output such as the contact-sheet art review.
+  - **Sonnet subagents:** parallel art/level batches with their own verify
+    loops, and screenshot-iterate cycles.
+  - **Haiku subagents:** renames, bulk data edits, and boilerplate.
 
 ## Backlog
 
 `BACKLOG.md` (repo root) is the single source of truth for future work — a
 design document with a Status board at the top. Update its Status board in the
 same release commit that ships an item (mark `✅ shipped vX.Y.0` + one line on
-what was actually built). Current phase: Stage 2 puzzle expansions (Sunken
-Temple → Weather Factory → Frozen Observatory → Alien Space Station → Great
-Dinosaur Rescue → next up Junkyard Bridge Builders) alongside a new ARCADE
-MODE track (Junkyard Block Bash shipped v1.29.0 as #1; Blaster Run next).
+what was actually built). What is next lives on that status board; do not copy it here.
 Playtest notes may arrive as GitHub issues; fold them into BACKLOG.md during
 planning, then close them.
 
 ## Working agreements with Ryan
 
 - Ship in one shot: implement fully, verify with harness + screenshots, then
-  commit (`git -c user.name="Ryan Gris" -c user.email="ryan@polarispixels.com"`),
-  push, and confirm the live deploy before reporting done.
+  commit (identity comes from git config, Ryan Grissinger; no per-command
+  override), push, and confirm the live deploy before reporting done.
 - Ryan playtests on his phone from the live URL; the service worker is
   network-first so one refresh picks up deploys.
 - New levels so far have followed a pattern: new traversal mechanic + new
